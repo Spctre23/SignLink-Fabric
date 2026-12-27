@@ -3,7 +3,7 @@
 
 A simple plugin 'framework' to display variables on signs based on keys.
 
-**This is the Fabric version: a server-side only mod for Minecraft 26.3.** Players can join with an unmodified client.
+**This is an unofficial Fabric port for Minecraft 26.3.** Players can join with an unmodified client.
 
 ## Installation
 1. Install the Fabric version of TrainCarts, with everything that it requires (Fabric Loader, Fabric API and Java 25)
