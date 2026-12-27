@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "signlink",
+  "version": "${version}",
+  "name": "SignLink",
+  "description": "Displays variables on signs, with animated text and text per player. Server-side only: players can join with an unmodified client.",
+  "authors": ["bergerkiller", "lenis0012", "timstans", "bubba1234119", "KamikazePlatypus", "mg_1999", "Friwi"],
+  "contact": {
+    "homepage": "https://www.spigotmc.org/resources/signlink.39593/",
+    "sources": "https://github.com/bergerhealer/signlink"
+  },
+  "environment": "server",
+  "entrypoints": {
+    "traincarts-addon": ["com.bergerkiller.bukkit.sl.fabric.SignLinkMod"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "26.3",
+    "java": ">=25",
+    "fabric-api": "*",
+    "traincarts": "*",
+    "traincarts-addon-api": "*"
+  },
+  "suggests": {
+    "placeholder-api": "*"
+  }
+}

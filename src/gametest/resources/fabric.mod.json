@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "signlink-gametest",
+  "version": "1.0.0",
+  "name": "SignLink Game Tests",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": [
+      "com.bergerkiller.bukkit.sl.fabric.test.SignTest",
+      "com.bergerkiller.bukkit.sl.fabric.test.IntegrationTest",
+      "com.bergerkiller.bukkit.sl.fabric.test.CommandTest"
+    ]
+  },
+  "depends": {
+    "signlink": "*",
+    "fabric-gametest-api-v1": "*"
+  }
+}

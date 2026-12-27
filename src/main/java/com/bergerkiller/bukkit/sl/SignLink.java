@@ -18,7 +18,6 @@ import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Listener;
-import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import com.bergerkiller.bukkit.common.config.ConfigurationNode;
@@ -37,10 +36,12 @@ import com.bergerkiller.bukkit.sl.API.Variable;
 import com.bergerkiller.bukkit.sl.API.VariableValue;
 import com.bergerkiller.bukkit.sl.API.Variables;
 import com.bergerkiller.bukkit.sl.PAPI.PlaceholderAPIHandler;
-import com.bergerkiller.bukkit.sl.PAPI.PlaceholderAPIHandlerWithExpansions;
-import com.bergerkiller.bukkit.sl.PAPI.PlaceholderAPIHandlerWithHook;
+import com.bergerkiller.bukkit.sl.PAPI.TextPlaceholderAPIHandler;
+import com.bergerkiller.bukkit.sl.fabric.TrainCartsIntegration;
 import com.bergerkiller.bukkit.sl.impl.VariableMap;
 import com.bergerkiller.bukkit.sl.impl.format.FormatCommandInjector;
+
+import net.fabricmc.loader.api.FabricLoader;
 
 public class SignLink extends PluginBase {
     public static SignLink plugin;
@@ -59,6 +60,11 @@ public class SignLink extends PluginBase {
     private List<String> papi_auto_variables = Collections.emptyList();
     private Task papi_auto_task = null;
     private final SLListener listener = new SLListener();
+
+    @Override
+    protected String getPluginConfigName() {
+        return "signlink.plugin.yml";
+    }
 
     @Override
     public int getMinimumLibVersion() {
@@ -144,7 +150,7 @@ public class SignLink extends PluginBase {
         this.discover_sign_changes = config.get("discoverSignChanges", false);
 
         // PlaceholderAPI
-        config.setHeader("PlaceholderAPI", "Sets the settings for the PlaceholderAPI plugin. Only applies when detected.");
+        config.setHeader("PlaceholderAPI", "Sets the settings for the Placeholder API mod. Only applies when it is installed.");
         ConfigurationNode papiConfig = config.getNode("PlaceholderAPI");
         papiConfig.setHeader("enabled", "Sets whether PlaceholderAPI variables are handled by SignLink");
         this.papi_enabled = papiConfig.get("enabled", true);
@@ -201,6 +207,8 @@ public class SignLink extends PluginBase {
         updatetask = new SignUpdateTextTask(this).start(1, 1);
 
         // Load all signs in all worlds already loaded right now
+        this.enablePlaceholders();
+        TrainCartsIntegration.enable(this);
         this.loadSigns();
 
         // Start auto-saving every 30s
@@ -209,6 +217,11 @@ public class SignLink extends PluginBase {
 
     @Override
     public void disable() {
+        TrainCartsIntegration.disable();
+        if (this.papi != null) {
+            this.papi.disable();
+            this.papi = null;
+        }
         Task.stop(autoSaveTask);
         Task.stop(timetask);
         Task.stop(updatetask);
@@ -310,44 +323,56 @@ public class SignLink extends PluginBase {
         config.save();
     }
 
-    @Override
-    public void updateDependency(Plugin plugin, String pluginName, boolean enabled) {
-        if (pluginName.equals("PlaceholderAPI")) {
-            if (enabled && this.papi_enabled) {
-                boolean usePAPIExpansions = false;
-                try {
-                    Class.forName("me.clip.placeholderapi.expansion.manager.LocalExpansionManager");
-                    usePAPIExpansions = true;
-                } catch (Throwable t) {}
+    private void enablePlaceholders() {
+        if (!this.papi_enabled || !FabricLoader.getInstance().isModLoaded("placeholder-api")) {
+            return;
+        }
+        try {
+            // Is the only class that uses the Placeholder API, which may not be installed
+            this.papi = new TextPlaceholderAPIHandler(this);
+            this.papi.setShowOnSigns(this.papi_show_on_signs);
+            this.papi.enable();
+            this.papi_auto_task = new PlaceholderAPIAutoUpdateTask(this).start(1, 1);
+            log(Level.INFO, "Placeholder API detected, its placeholders can be displayed on signs");
+        } catch (Throwable t) {
+            this.handle(t);
+            this.papi = null;
+        }
+    }
 
-                try {
-                    if (usePAPIExpansions) {
-                        this.papi = new PlaceholderAPIHandlerWithExpansions(this);
-                    } else {
-                        this.papi = new PlaceholderAPIHandlerWithHook(this);
-                    }
-                    this.papi.setShowOnSigns(this.papi_show_on_signs);
-                    this.papi.enable();
-                    this.papi_auto_task = new PlaceholderAPIAutoUpdateTask(this).start(1, 1);
-                } catch (Throwable t) {
-                    this.handle(t);
-                    this.papi = null;
-                }
-            } else if (this.papi != null) {
-                try {
-                    this.papi.disable();
-                } catch (Throwable t) {
-                    this.handle(t);
-                }
-                this.papi = null;
-                Task.stop(this.papi_auto_task);
-                this.papi_auto_task = null;
-            }
+    private static final String[] COMMAND_HELP = {
+            "list - Lists all variables you can edit",
+            "edit [name] - Edit a variable. Can be followed by one of the sub-commands below",
+            "get - Gets the variable value",
+            "set [value] - Sets the variable value",
+            "setdefault [value] - Sets the value for players that have no value of their own",
+            "clear - Clears the value and ticker",
+            "forplayers [p1] [p...] - Edits the variable for the given players, or all if none are given",
+            "setticker [left/right/none] [interval] - Animates the text",
+            "addpause [delay] [duration] - Adds a pause to the ticker",
+            "clearpauses - Removes the pauses of the ticker",
+            "papiautoupdate [true/false] - Updates the variable every tick using the Placeholder API",
+            "delete [force] - Deletes the variable, if it is not used on signs or with force",
+            "deleteunused - Deletes all variables that are not used on signs",
+            "deleteall - Deletes all variables",
+            "refreshpapi - Updates the variables of the Placeholder API",
+            "saveall - Saves all variables to values.yml"
+    };
+
+    private static void sendCommandHelp(CommandSender sender) {
+        sender.sendMessage(ChatColor.YELLOW + "Sub-commands of /variable (or /var):");
+        for (String line : COMMAND_HELP) {
+            int separator = line.indexOf(" - ");
+            sender.sendMessage(ChatColor.GREEN + "/variable " + line.substring(0, separator) + ChatColor.WHITE + line.substring(separator));
         }
     }
 
     @Override
     public boolean command(CommandSender sender, String cmdLabel, String[] args) {
+        // Commands can also be used with the name of the mod in front
+        if (cmdLabel.toLowerCase().startsWith("signlink:")) {
+            cmdLabel = cmdLabel.substring("signlink:".length());
+        }
         // Toggle sign updating on/off
         if (cmdLabel.equalsIgnoreCase("togglesignupdate")) {
             Permission.TOGGLEUPDATE.handle(sender);
@@ -372,13 +397,19 @@ public class SignLink extends PluginBase {
             return false;
         } else if (args.length == 0) {
             sender.sendMessage(ChatColor.RED + "Please specify a sub-command!");
-            sender.sendMessage(ChatColor.YELLOW + "Use /help variable for command help");
+            sender.sendMessage(ChatColor.YELLOW + "Use /variable help for command help");
             return true;
         }
         // All below commands are sub-commands of /variable
         // Remove the first argument - it is the sub-command
         cmdLabel = args[0];
         args = StringUtil.remove(args, 0);
+
+        // Command help
+        if (cmdLabel.equalsIgnoreCase("help")) {
+            sendCommandHelp(sender);
+            return true;
+        }
 
         // Variable list
         if (cmdLabel.equalsIgnoreCase("list")) {
@@ -446,7 +477,7 @@ public class SignLink extends PluginBase {
         if (cmdLabel.equalsIgnoreCase("refreshpapi")) {
             Permission.REFRESHPAPI.handle(sender);
             if (this.papi == null) {
-                sender.sendMessage(ChatColor.RED + "PlaceholderAPI is not installed or enabled in SignLink");
+                sender.sendMessage(ChatColor.RED + "Placeholder API is not installed or enabled in SignLink");
             } else {
                 for (Player player : Bukkit.getOnlinePlayers()) {
                     this.papi.refreshVariables(player);
@@ -647,7 +678,7 @@ public class SignLink extends PluginBase {
             }
         } else {
             sender.sendMessage(ChatColor.RED + "Unknown sub-command: " + ChatColor.YELLOW + cmdLabel);
-            sender.sendMessage(ChatColor.YELLOW + "Use /help variable for command help");
+            sender.sendMessage(ChatColor.YELLOW + "Use /variable help for command help");
         }
         return true;
     }

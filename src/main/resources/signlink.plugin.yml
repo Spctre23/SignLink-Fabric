@@ -1,0 +1,21 @@
+name: SignLink
+main: com.bergerkiller.bukkit.sl.SignLink
+version: ${version}
+build: ${build}
+dev-url: https://github.com/bergerhealer/signlink/
+description: Manages the display of variables on signs in various ways
+authors: [bergerkiller, lenis0012, timstans, bubba1234119, KamikazePlatypus, mg_1999, Friwi]
+api-version: 1.13
+depend: [BKCommonLib, Train_Carts]
+
+commands:
+    togglesignupdate:
+        description: Turns sign updating on or off
+        usage: /togglesignupdate
+    reloadsignlink:
+        description: Reloads the variable values in values.yml
+        usage: /reloadsignlink
+    variable:
+        description: Handles SignLink variables
+        usage: /variable help
+        aliases: [var]
